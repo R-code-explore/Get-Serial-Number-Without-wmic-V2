@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Récupérer le numéro de série — Outils</title>
+<style>
+  :root{
+    --bg:#eef3f8;
+    --card-bg: rgba(255,255,255,0.6);
+    --accent: #1976d2;
+    --muted: #5b6b78;
+    --glass-border: rgba(255,255,255,0.6);
+    --glass-shadow: 0 10px 30px rgba(26, 40, 80, 0.08);
+    --glass-blur: 10px;
+    --success: #2e7d32;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(25,118,210,0.06), transparent 8%),
+                radial-gradient(800px 400px at 90% 90%, rgba(2,136,209,0.04), transparent 6%),
+                var(--bg);
+    color:#123;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding:36px;
+  }
+
+  .app {
+    max-width:1000px;
+    margin:0 auto;
+  }
+  header.app-header{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:26px;
+  }
+  .logo-badge{
+    width:64px;height:64px;
+    display:inline-grid;place-items:center;
+    border-radius:12px;
+    background:linear-gradient(135deg, rgba(255,255,255,0.6), rgba(255,255,255,0.2));
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--glass-border);
+  }
+  header h1{
+    font-size:20px;margin:0;
+  }
+  header p{margin:0;color:var(--muted);font-size:0.95rem}
+
+  main.card-panel{
+    background: linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0.5));
+    border-radius:16px;
+    padding:26px;
+    box-shadow: var(--glass-shadow);
+    border:1px solid var(--glass-border);
+    backdrop-filter: blur(var(--glass-blur));
+  }
+
+  .intro{
+    display:flex;
+    gap:20px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .intro-left{flex:1 1 360px;min-width:280px}
+  .intro-right{flex:0 1 280px;text-align:right;min-width:200px}
+  .intro-right small{display:block;color:var(--muted)}
+
+  /* Cards grid */
+  .os-cards{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px,1fr));
+    gap:18px;
+    margin-top:20px;
+  }
+
+  .os-card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0.45));
+    border-radius:12px;
+    padding:18px;
+    display:flex;
+    gap:14px;
+    align-items:center;
+    cursor:pointer;
+    transition: transform .25s cubic-bezier(.2,.9,.2,1), box-shadow .25s, opacity .25s;
+    border:1px solid rgba(255,255,255,0.6);
+    box-shadow: 0 6px 22px rgba(20,30,60,0.06);
+  }
+  .os-card:hover{ transform: translateY(-8px); box-shadow: 0 16px 40px rgba(20,30,60,0.09) }
+  .os-card .icon{
+    width:64px;height:64px;
+    display:grid;place-items:center;border-radius:10px;
+    background:linear-gradient(135deg, rgba(255,255,255,0.6), rgba(255,255,255,0.45));
+    border:1px solid rgba(255,255,255,0.5);
+  }
+  .os-card h3{margin:0;font-size:1.05rem}
+  .os-card p{margin:2px 0 0;color:var(--muted);font-size:0.9rem}
+
+  /* Subchoices */
+  .sub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:18px}
+  .sub-card{padding:14px;border-radius:10px;background:rgba(255,255,255,0.55);cursor:pointer;border:1px solid rgba(255,255,255,0.5);transition:transform .18s}
+  .sub-card:hover{transform:translateY(-6px)}
+
+  /* Page container / transitions */
+  .page{ margin-top:20px; min-height:220px; position:relative; overflow:hidden }
+  .panel{
+    position:absolute; inset:0;
+    transition: transform .36s cubic-bezier(.2,.9,.2,1), opacity .28s;
+    padding:12px;
+  }
+  .panel.hidden{ transform: translateY(12px); opacity:0; pointer-events:none }
+  .panel.visible{ transform: translateY(0); opacity:1; pointer-events:auto }
+
+  /* Command result */
+  .result-card{
+    margin-top:6px;
+    background:#0f1720;
+    color:#f5f7f8;
+    border-radius:10px;
+    padding:14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+    position:relative;
+    overflow:auto;
+  }
+  .result-card pre{margin:0;white-space:pre-wrap;word-break:break-word}
+  .actions{
+    display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;
+  }
+  .btn{
+    background:var(--accent); color:white; border:none; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600;
+    box-shadow: 0 8px 18px rgba(25,118,210,0.12);
+    transition: transform .14s, box-shadow .14s;
+  }
+  .btn:hover{ transform: translateY(-3px); }
+  .btn.secondary{ background: transparent; color:var(--muted); border:1px solid rgba(0,0,0,0.06); box-shadow:none; font-weight:600; }
+  .btn.ghost{ background:transparent; color:var(--accent); border:1px solid rgba(25,118,210,0.12); }
+
+  .note{ margin-top:12px;color:var(--muted); font-size:0.92rem; }
+
+  /* small helpers */
+  .kbd{ background:#eef3f8; padding:4px 8px; border-radius:6px; font-family:monospace; font-size:0.92rem; color:#123; display:inline-block }
+  .success{ color: var(--success); font-weight:700 }
+
+  /* Responsive */
+  @media (max-width:640px){
+    header h1{font-size:18px}
+    .intro-right{text-align:left}
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="logo-badge" aria-hidden="true">
+        <!-- simple glyph -->
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" fill="#ffffff" opacity="0.85"/>
+          <path d="M7 12h10M12 7v10" stroke="#1976d2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Récupérer le numéro de série</h1>
+        <p>Interface simple — choisissez l'OS et copiez la commande adaptée.</p>
+      </div>
+    </header>
+
+    <main class="card-panel" role="main" aria-labelledby="main-title">
+      <div class="intro">
+        <div class="intro-left">
+          <h2 id="main-title" style="margin-top:0">Quel système utilisez-vous ?</h2>
+          <p style="color:var(--muted)">Sélectionne l'OS pour voir la commande exacte et des étapes claires pour récupérer le numéro de série (BIOS / System Serial Number).</p>
+
+          <div class="os-cards" id="osCards">
+            <!-- Windows -->
+            <div class="os-card" data-os="windows" tabindex="0" role="button" aria-pressed="false" onclick="chooseOS('windows')" onkeydown="if(event.key==='Enter')chooseOS('windows')">
+              <div class="icon" aria-hidden="true">
+                <!-- Windows SVG -->
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" >
+                  <rect x="1.5" y="3.5" width="9" height="7.5" rx="0.8" fill="#2b7fd6"/>
+                  <rect x="13.5" y="3.5" width="9" height="7.5" rx="0.8" fill="#2468b8"/>
+                  <rect x="1.5" y="13" width="9" height="7.5" rx="0.8" fill="#1b5f9b"/>
+                  <rect x="13.5" y="13" width="9" height="7.5" rx="0.8" fill="#154974"/>
+                </svg>
+              </div>
+              <div>
+                <h3>Windows</h3>
+                <p>PowerShell — commande native moderne</p>
+              </div>
+            </div>
+
+            <!-- macOS -->
+            <div class="os-card" data-os="mac" tabindex="0" role="button" aria-pressed="false" onclick="chooseOS('mac')" onkeydown="if(event.key==='Enter')chooseOS('mac')">
+              <div class="icon" aria-hidden="true">
+                <!-- Apple SVG -->
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M16.365 8.176c-.03-.037-1.683-1.975-1.443-3.66 1.108.043 2.652.72 3.509 1.74-.01.011-.481 1.9-2.066 1.92z" fill="#111"/>
+                  <path d="M12.2 20.2c-.732 0-1.473-.454-2.54-.454-1.093 0-1.84.46-2.74.46-1.642 0-3.97-1.68-3.97-5.23 0-3.04 1.49-4.57 3.45-5.38.765-.33 1.66-.59 2.52-.59.85 0 1.74.26 2.53.61.87.36 1.75.61 2.64.61.86 0 1.82-.28 2.62-.62.94-.4 2.07-.96 3.01-1.93-.05.03-1.82 1.08-1.82 3.35 0 2.68 2.22 3.74 2.22 6.09 0 4.1-3.67 6.44-6.56 6.44z" fill="#111"/>
+                </svg>
+              </div>
+              <div>
+                <h3>macOS</h3>
+                <p>Terminal — info hardware via system_profiler</p>
+              </div>
+            </div>
+
+            <!-- Linux -->
+            <div class="os-card" data-os="linux" tabindex="0" role="button" aria-pressed="false" onclick="chooseOS('linux')" onkeydown="if(event.key==='Enter')chooseOS('linux')">
+              <div class="icon" aria-hidden="true">
+                <!-- Tux / linux svg simplified -->
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 2c-2 0-4 0.9-5.5 2.4C4 7 4 9 4 11c0 3.5 2.7 6.4 6.5 6.9L11 20l.5-2.1C14.3 17.4 17 14.5 17 11c0-2-0.1-4-2.5-6.6C16 2.9 14 2 12 2z" fill="#111"/>
+                </svg>
+              </div>
+              <div>
+                <h3>Linux</h3>
+                <p>Choix de distribution et commandes `dmidecode`</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="intro-right" aria-hidden="true">
+          <small>Astuce :</small>
+          <div style="margin-top:8px" class="kbd">Copier → Coller dans le terminal</div>
+          <p class="note">Certaines commandes requièrent des droits administrateurs (sudo / exécuter PowerShell en tant qu'administrateur).</p>
+        </div>
+      </div>
+
+      <!-- Page holder -->
+      <div class="page" id="pages" aria-live="polite">
+        <!-- Main OS -> after choose, we show appropriate panel -->
+
+        <!-- Panel: linux distro selection -->
+        <section id="panel-linux" class="panel hidden" aria-hidden="true">
+          <h3 style="margin-top:0">Choisissez votre distribution Linux</h3>
+          <div class="sub-grid" role="list">
+            <div class="sub-card" role="button" tabindex="0" onclick="chooseLinux('debian')" onkeydown="if(event.key==='Enter')chooseLinux('debian')">
+              <strong>Debian / Ubuntu</strong>
+              <p style="margin:6px 0 0;color:var(--muted)">Apt — `dmidecode` (packaged)</p>
+            </div>
+            <div class="sub-card" role="button" tabindex="0" onclick="chooseLinux('fedora')" onkeydown="if(event.key==='Enter')chooseLinux('fedora')">
+              <strong>Fedora / RHEL</strong>
+              <p style="margin:6px 0 0;color:var(--muted)">DNF / Yum — `dmidecode`</p>
+            </div>
+            <div class="sub-card" role="button" tabindex="0" onclick="chooseLinux('other')" onkeydown="if(event.key==='Enter')chooseLinux('other')">
+              <strong>Autre (Arch, Gentoo...)</strong>
+              <p style="margin:6px 0 0;color:var(--muted)">commande générique `dmidecode` si disponible</p>
+            </div>
+          </div>
+
+          <div style="margin-top:18px">
+            <button class="btn secondary" onclick="backToHome()">← Retour</button>
+          </div>
+        </section>
+
+        <!-- Panel: command / result -->
+        <section id="panel-command" class="panel hidden" aria-hidden="true">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <h3 id="panel-title" style="margin:0">Commande</h3>
+              <p id="panel-sub" style="margin:6px 0 0;color:var(--muted)">Suivez les étapes ci-dessous</p>
+            </div>
+            <div style="text-align:right">
+              <div id="panel-os-badge" style="font-weight:700;color:var(--muted)"></div>
+            </div>
+          </div>
+
+          <div class="result-card" style="margin-top:14px;">
+            <pre id="commandText" aria-label="Commande à exécuter" style="margin:0; font-size:0.98rem; line-height:1.45"></pre>
+          </div>
+
+          <div class="actions">
+            <button class="btn" id="copyBtn" onclick="copyCmd()">Copier la commande</button>
+            <button class="btn ghost" id="howBtn" onclick="toggleHow()">Étapes détaillées</button>
+            <button class="btn secondary" onclick="backToHome()">Recommencer</button>
+          </div>
+
+          <div id="howPanel" class="note" style="display:none; margin-top:12px;">
+            <!-- Filled dynamically -->
+          </div>
+        </section>
+      </div>
+
+    </main>
+    <footer style="text-align:center;color:var(--muted);margin-top:18px;font-size:0.92rem">
+      Fichier autonome — aucune collecte de données. &nbsp;•&nbsp; Conçu pour guider l'utilisateur.
+    </footer>
+  </div>
+
+<script>
+  // State
+  let selectedOS = null;
+  let selectedDistro = null;
+  const panelLinux = document.getElementById('panel-linux');
+  const panelCommand = document.getElementById('panel-command');
+  const pages = document.getElementById('pages');
+
+  function showPanel(p){
+    // hide all panels first
+    [panelLinux, panelCommand].forEach(x=>{
+      x.classList.add('hidden'); x.setAttribute('aria-hidden','true');
+      x.classList.remove('visible');
+    });
+    // show requested one
+    if(p) {
+      p.classList.remove('hidden'); p.classList.add('visible'); p.setAttribute('aria-hidden','false');
+    }
+    // scroll into view a little for mobile nicety
+    setTimeout(()=>p && p.scrollIntoView({behavior:'smooth',block:'start'}),80);
+  }
+
+  function chooseOS(os){
+    selectedOS = os;
+    selectedDistro = null;
+    if(os === 'linux'){
+      showPanel(panelLinux);
+    } else {
+      prepareCommand(os);
+      showPanel(panelCommand);
+    }
+  }
+
+  function chooseLinux(d){
+    selectedDistro = d;
+    prepareCommand('linux', d);
+    showPanel(panelCommand);
+  }
+
+  function backToHome(){
+    selectedOS = null; selectedDistro = null;
+    showPanel(null);
+    // little UX: focus top
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  function prepareCommand(os, distro){
+    const cmdEl = document.getElementById('commandText');
+    const title = document.getElementById('panel-title');
+    const sub = document.getElementById('panel-sub');
+    const badge = document.getElementById('panel-os-badge');
+    const how = document.getElementById('howPanel');
+
+    how.style.display='none'; how.innerHTML='';
+
+    if(os === 'windows'){
+      title.textContent = 'Windows — PowerShell';
+      sub.textContent = "Ouvrez PowerShell (en tant qu'administrateur si nécessaire) puis exécutez :";
+      badge.textContent = 'Windows';
+      const cmd = `Get-CimInstance -ClassName Win32_BIOS | Select-Object -ExpandProperty SerialNumber`;
+      cmdEl.textContent = cmd;
+      how.innerHTML = `
+        <strong>Étapes :</strong>
+        <ol>
+          <li>Ouvrez <span class="kbd">PowerShell</span> (clic droit → « Exécuter en tant qu'administrateur » si la commande retourne vide).</li>
+          <li>Collez la commande copiée et appuyez sur <span class="kbd">Entrée</span>.</li>
+          <li>Le numéro de série sera affiché directement. Vous pouvez le sélectionner et copier, ou rediriger vers un fichier :</li>
+        </ol>
+        <pre style="background:#fff;padding:8px;border-radius:6px;margin-top:8px;color:#123">Get-CimInstance -ClassName Win32_BIOS | Select-Object -ExpandProperty SerialNumber | Out-File -FilePath "$env:USERPROFILE\\Desktop\\NumeroDeSerie.txt" -Encoding utf8</pre>
+        <p class="note">Si votre politique d'exécution bloque les scripts, vous pouvez exécuter PowerShell en tant qu'administrateur et ajuster l'ExecutionPolicy pour une session : <span class="kbd">Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</span></p>
+      `;
+    } else if(os === 'mac'){
+      title.textContent = 'macOS — Terminal';
+      sub.textContent = "Ouvrez le Terminal et exécutez :";
+      badge.textContent = 'macOS';
+      const cmd = `system_profiler SPHardwareDataType | grep "Serial Number"`;
+      cmdEl.textContent = cmd;
+      how.innerHTML = `
+        <strong>Étapes :</strong>
+        <ol>
+          <li>Ouvrez <span class="kbd">Terminal</span> (Applications → Utilitaires → Terminal).</li>
+          <li>Collez la commande et appuyez sur <span class="kbd">Entrée</span>.</li>
+          <li>Le terminal affichera une ligne contenant "Serial Number (system)" ou similaire.</li>
+        </ol>
+        <p class="note">Sur certains Mac récents, la commande peut renvoyer un champ légèrement différent ; regardez les lignes sous <span class="kbd">SPHardwareDataType</span>.</p>
+      `;
+    } else if(os === 'linux'){
+      badge.textContent = (distro === 'debian' ? 'Debian/Ubuntu' : distro === 'fedora' ? 'Fedora/RHEL' : 'Linux (générique)');
+      title.textContent = 'Linux — dmidecode';
+      sub.textContent = "Installez dmidecode si nécessaire puis exécutez :";
+      // distro specifics
+      let install = '';
+      if(distro === 'debian'){
+        install = 'sudo apt update && sudo apt install -y dmidecode';
+      } else if(distro === 'fedora'){
+        install = 'sudo dnf install -y dmidecode';
+      } else if(distro === 'other'){
+        install = '# Utilisez le gestionnaire de paquets de votre distribution (pacman, zypper, etc.) pour installer dmidecode';
+      }
+      const cmd = `sudo dmidecode -s system-serial-number`;
+      cmdEl.textContent = (install ? install + '\n\n' + cmd : cmd);
+      how.innerHTML = `
+        <strong>Étapes :</strong>
+        <ol>
+          ${ install ? `<li>Installez <span class="kbd">dmidecode</span> :<pre style="background:#fff;padding:8px;border-radius:6px;margin-top:8px;color:#123">${install}</pre></li>` : ''}
+          <li>Exécutez la commande : <span class="kbd">sudo dmidecode -s system-serial-number</span></li>
+          <li>Le numéro sera affiché (ou remplacé par <em>Not Specified</em> si l'information n'est pas présente dans le DMI).</li>
+        </ol>
+        <p class="note">Sur certaines machines virtuelles ou certaines protections, dmidecode peut retourner des valeurs génériques. Assurez-vous d'avoir les droits sudo.</p>
+      `;
+    } else {
+      // fallback
+      title.textContent = 'Commande';
+      sub.textContent = "Voici la commande à exécuter :";
+      cmdEl.textContent = '';
+      how.innerHTML = '';
+    }
+  }
+
+  // Copy to clipboard with feedback
+  async function copyCmd(){
+    const text = document.getElementById('commandText').innerText;
+    if(!text) return alert("Aucune commande à copier.");
+    try{
+      await navigator.clipboard.writeText(text);
+      const b = document.getElementById('copyBtn');
+      b.textContent = 'Copié ✅';
+      setTimeout(()=> b.textContent = 'Copier la commande', 1600);
+    } catch(e){
+      // fallback: try older execCommand
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        alert('Commande copiée dans le presse-papier (fallback).');
+      } catch(err){
+        alert('Impossible de copier automatiquement — sélectionnez manuellement et copiez (Ctrl/Cmd+C).');
+      } finally { ta.remove(); }
+    }
+  }
+
+  // Toggle details
+  function toggleHow(){
+    const how = document.getElementById('howPanel');
+    if(how.style.display === 'none' || how.style.display === '') { how.style.display = 'block'; document.getElementById('howBtn').textContent='Masquer les étapes'; }
+    else { how.style.display='none'; document.getElementById('howBtn').textContent='Étapes détaillées'; }
+  }
+
+  // initial: hide panels
+  showPanel(null);
+
+  // Accessibility: allow ESC to back
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'Escape'){
+      backToHome();
+    }
+  });
+
+  // small: set focus styles for keyboard users
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'Tab') document.body.classList.add('keyboard-nav');
+  });
+</script>
+</body>
+</html>
